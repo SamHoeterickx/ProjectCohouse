@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 // ___ENTITY___
 import { Activity } from './entity/activity.entity.js';
+
+// ___SERVICE___
+import { NotificationService } from '../notification/notification.service.js';
 
 // ___CONST___
 import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
@@ -14,8 +17,11 @@ import { toPublicUser } from '../../shared/mappers/user.mapper.js';
 @Injectable()
 export class ActivityService {
 
+    private readonly logger = new Logger(ActivityService.name);
+
     constructor(
         @InjectRepository(Activity) private readonly activityRepository: Repository<Activity>,
+        private readonly notificationService: NotificationService,
     ) {}
 
     public async log(
@@ -25,13 +31,20 @@ export class ActivityService {
         entityUuid?: string | null,
         payload?: Record<string, unknown>,
     ) {
-        await this.activityRepository.save(this.activityRepository.create({
+        const activity = await this.activityRepository.save(this.activityRepository.create({
             house: { uuid: houseUuid },
             user: userUuid ? { uuid: userUuid } : null,
             action,
             entity_uuid: entityUuid ?? null,
             payload: payload ?? null,
         }));
+
+        // A failed notification must never roll back or fail the action that was just performed.
+        try {
+            await this.notificationService.notifyHouse(houseUuid, activity.uuid, userUuid, action);
+        } catch (error) {
+            this.logger.error(`Could not notify house ${houseUuid} about ${action}`, error instanceof Error ? error.stack : String(error));
+        }
     }
 
     public async list(houseUuid: string, page: number, limit: number) {

@@ -15,6 +15,9 @@ import { RecurringExpenseModule } from '../recurring-expense/recurring-expense.m
 import { SettlementModule } from '../settlement/settlement.module.js';
 import { BalanceModule } from '../balance/balance.module.js';
 import { ActivityModule } from '../activity/activity.module.js';
+import { ShoppingListModule } from '../shopping-list/shopping-list.module.js';
+import { RecipeModule } from '../recipe/recipe.module.js';
+import { NotificationModule } from '../notification/notification.module.js';
 import { HealthModule } from '../health/health.module.js';
 
 // ___SERVICE___
@@ -69,6 +72,9 @@ import { AppController } from './app.controller.js';
     SettlementModule,
     BalanceModule,
     ActivityModule,
+    ShoppingListModule,
+    RecipeModule,
+    NotificationModule,
     HealthModule,
   ],
   controllers: [AppController],

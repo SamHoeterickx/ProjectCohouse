@@ -1,0 +1,227 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+// ___ENTITY___
+import { ShoppingItem } from './entity/shopping-item.entity.js';
+
+// ___SERVICE___
+import { ActivityService } from '../activity/activity.service.js';
+
+// ___DTO___
+import { CreateShoppingItemDto } from './dto/create-shopping-item.dto.js';
+import { UpdateShoppingItemDto } from './dto/update-shopping-item.dto.js';
+
+// ___CONST___
+import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
+
+// ___MAPPER___
+import { toPublicUser } from '../../shared/mappers/user.mapper.js';
+
+@Injectable()
+export class ShoppingListService {
+
+    constructor(
+        @InjectRepository(ShoppingItem) private readonly shoppingItemRepository: Repository<ShoppingItem>,
+        private readonly activityService: ActivityService,
+    ) {}
+
+    /** Open items first (oldest first), checked items after (most recently checked first). */
+    public async list(houseUuid: string) {
+        const items = await this.shoppingItemRepository.find({
+            where: { house: { uuid: houseUuid } },
+            relations: { added_by: true, checked_by: true },
+            order: { checked: 'ASC', created_at: 'ASC' },
+        });
+
+        const open = items.filter((item) => !item.checked);
+        const done = items
+            .filter((item) => item.checked)
+            .sort((a, b) => (b.checked_at?.getTime() ?? 0) - (a.checked_at?.getTime() ?? 0));
+
+        return {
+            message: 'Shopping list retrieved successfully',
+            data: {
+                items: [...open, ...done].map((item) => this.map(item)),
+                open_count: open.length,
+                checked_count: done.length,
+            },
+        };
+    }
+
+    public async create(houseUuid: string, dto: CreateShoppingItemDto, userUuid: string) {
+        const saved = await this.shoppingItemRepository.save(this.shoppingItemRepository.create({
+            house: { uuid: houseUuid },
+            name: dto.name.trim(),
+            quantity: dto.quantity ?? 1,
+            notes: dto.notes ?? null,
+            added_by: { uuid: userUuid },
+        }));
+
+        await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_ITEM_ADDED, saved.uuid, {
+            name: saved.name,
+            quantity: saved.quantity,
+        });
+
+        return {
+            message: 'Shopping item created successfully',
+            data: this.map(await this.findOneOrFail(houseUuid, saved.uuid)),
+        };
+    }
+
+    /**
+     * Adds several items at once (e.g. a recipe's ingredients) and logs ONE activity, so housemates
+     * get one notification instead of one per ingredient. Names already open on the list are skipped.
+     */
+    public async addMany(
+        houseUuid: string,
+        entries: { name: string; notes?: string | null }[],
+        userUuid: string,
+        source: { action: E_ACTIVITY_ACTION; entityUuid: string; payload: Record<string, unknown> },
+    ) {
+        const open = await this.shoppingItemRepository.find({
+            where: { house: { uuid: houseUuid }, checked: false },
+            select: { uuid: true, name: true },
+        });
+        const seen = new Set(open.map((item) => item.name.trim().toLowerCase()));
+
+        const fresh: { name: string; notes: string | null }[] = [];
+        for (const entry of entries) {
+            const name = entry.name.trim();
+            const key = name.toLowerCase();
+            if (!name || seen.has(key)) continue;
+            seen.add(key);
+            fresh.push({ name, notes: entry.notes ?? null });
+        }
+
+        if (fresh.length > 0) {
+            await this.shoppingItemRepository.insert(fresh.map((entry) => ({
+                house: { uuid: houseUuid },
+                name: entry.name,
+                notes: entry.notes,
+                added_by: { uuid: userUuid },
+            })));
+
+            await this.activityService.log(houseUuid, userUuid, source.action, source.entityUuid, {
+                ...source.payload,
+                count: fresh.length,
+            });
+        }
+
+        return { added: fresh.length, skipped: entries.length - fresh.length };
+    }
+
+    public async update(houseUuid: string, uuid: string, dto: UpdateShoppingItemDto, userUuid: string) {
+        const item = await this.findOneOrFail(houseUuid, uuid);
+
+        if (dto.name !== undefined) {
+            item.name = dto.name.trim();
+        }
+        if (dto.quantity !== undefined) {
+            item.quantity = dto.quantity;
+        }
+        if (dto.notes !== undefined) {
+            item.notes = dto.notes;
+        }
+
+        await this.shoppingItemRepository.save(item);
+
+        await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_ITEM_UPDATED, uuid, {
+            name: item.name,
+            quantity: item.quantity,
+        });
+
+        return {
+            message: 'Shopping item updated successfully',
+            data: this.map(await this.findOneOrFail(houseUuid, uuid)),
+        };
+    }
+
+    public async setChecked(houseUuid: string, uuid: string, checked: boolean, userUuid: string) {
+        const item = await this.findOneOrFail(houseUuid, uuid);
+
+        // Idempotent: two housemates ticking the same item must not log twice.
+        if (item.checked !== checked) {
+            item.checked = checked;
+            item.checked_by = checked ? { uuid: userUuid } as ShoppingItem['checked_by'] : null;
+            item.checked_at = checked ? new Date() : null;
+
+            await this.shoppingItemRepository.save(item);
+
+            await this.activityService.log(
+                houseUuid,
+                userUuid,
+                checked ? E_ACTIVITY_ACTION.SHOPPING_ITEM_CHECKED : E_ACTIVITY_ACTION.SHOPPING_ITEM_UNCHECKED,
+                uuid,
+                { name: item.name },
+            );
+        }
+
+        return {
+            message: checked ? 'Shopping item checked' : 'Shopping item unchecked',
+            data: this.map(await this.findOneOrFail(houseUuid, uuid)),
+        };
+    }
+
+    public async remove(houseUuid: string, uuid: string, userUuid: string) {
+        const item = await this.findOneOrFail(houseUuid, uuid);
+
+        await this.shoppingItemRepository.delete(item.uuid);
+
+        await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_ITEM_DELETED, uuid, {
+            name: item.name,
+        });
+
+        return {
+            message: 'Shopping item deleted successfully',
+        };
+    }
+
+    /** Removes every checked item, e.g. after the groceries are put away. */
+    public async clearChecked(houseUuid: string, userUuid: string) {
+        const result = await this.shoppingItemRepository.delete({
+            house: { uuid: houseUuid },
+            checked: true,
+        });
+        const removed = result.affected ?? 0;
+
+        if (removed > 0) {
+            await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_LIST_CLEARED, null, {
+                count: removed,
+            });
+        }
+
+        return {
+            message: 'Checked items cleared successfully',
+            data: { removed },
+        };
+    }
+
+    private async findOneOrFail(houseUuid: string, uuid: string) {
+        const item = await this.shoppingItemRepository.findOne({
+            where: { uuid, house: { uuid: houseUuid } },
+            relations: { added_by: true, checked_by: true },
+        });
+
+        if (!item) {
+            throw new NotFoundException(`No shopping item found with uuid: ${uuid}`);
+        }
+
+        return item;
+    }
+
+    private map(item: ShoppingItem) {
+        return {
+            uuid: item.uuid,
+            name: item.name,
+            quantity: item.quantity,
+            notes: item.notes,
+            checked: item.checked,
+            added_by: toPublicUser(item.added_by),
+            checked_by: toPublicUser(item.checked_by),
+            checked_at: item.checked_at,
+            created_at: item.created_at,
+            updated_at: item.updated_at,
+        };
+    }
+}

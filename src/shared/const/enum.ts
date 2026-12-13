@@ -42,5 +42,16 @@ export enum E_ACTIVITY_ACTION {
     SETTLEMENT_DELETED = 'settlement_deleted',
     RECURRING_CREATED = 'recurring_created',
     RECURRING_UPDATED = 'recurring_updated',
-    RECURRING_DELETED = 'recurring_deleted'
+    RECURRING_DELETED = 'recurring_deleted',
+    SHOPPING_ITEM_ADDED = 'shopping_item_added',
+    SHOPPING_ITEM_UPDATED = 'shopping_item_updated',
+    SHOPPING_ITEM_CHECKED = 'shopping_item_checked',
+    SHOPPING_ITEM_UNCHECKED = 'shopping_item_unchecked',
+    SHOPPING_ITEM_DELETED = 'shopping_item_deleted',
+    SHOPPING_LIST_CLEARED = 'shopping_list_cleared',
+    RECIPE_ADDED = 'recipe_added',
+    RECIPE_UPDATED = 'recipe_updated',
+    RECIPE_DELETED = 'recipe_deleted',
+    RECIPE_COOKED = 'recipe_cooked',
+    RECIPE_LISTED = 'recipe_listed'
 }

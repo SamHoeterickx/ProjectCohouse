@@ -9,6 +9,7 @@ import { ActivityService } from './activity.service.js';
 import { ActivityController } from './activity.controller.js';
 
 // ___MODULE___
+import { NotificationModule } from '../notification/notification.module.js';
 import { HouseAccessModule } from '../../shared/utils/house-access/house-access.module.js';
 
 // ___ENTITY___
@@ -19,6 +20,7 @@ import { Activity } from './entity/activity.entity.js';
         PassportModule.register({ defaultStrategy: 'jwt' }),
         TypeOrmModule.forFeature([Activity]),
         HouseAccessModule,
+        NotificationModule,
     ],
     controllers: [ActivityController],
     providers: [ActivityService],

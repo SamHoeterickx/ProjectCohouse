@@ -71,7 +71,15 @@ export class GeminiService {
         ] as never));
     }
 
-    private async withRetries(run: (model: string) => Promise<unknown>) {
+    /** Structured text-in, JSON-out prompt (e.g. turning a pasted recipe into fields). */
+    public async promptText(prompt: string, schema: object, unavailableMessage?: string) {
+        return this.withRetries(
+            (model) => this.promptModel(model, [{ type: 'text', text: prompt }] as never, schema),
+            unavailableMessage,
+        );
+    }
+
+    private async withRetries(run: (model: string) => Promise<unknown>, unavailableMessage?: string) {
         const attempts = [
             ...[0, ...RETRY_DELAYS_MS].map((delay) => ({ model: this.MODEL, delay })),
             ...(this.FALLBACK_MODEL ? [{ model: this.FALLBACK_MODEL, delay: 0 }] : []),
@@ -94,17 +102,17 @@ export class GeminiService {
         }
 
         this.logger.error('Gemini stayed unavailable after all retries', lastError instanceof Error ? lastError.message : lastError);
-        throw new ServiceUnavailableException('Receipt reading is temporarily unavailable. Try again in a minute or enter the expense manually.');
+        throw new ServiceUnavailableException(unavailableMessage ?? 'Receipt reading is temporarily unavailable. Try again in a minute or enter the expense manually.');
     }
 
-    private async promptModel(model: string, input: Parameters<GoogleGenAI['interactions']['create']>[0]['input']) {
+    private async promptModel(model: string, input: Parameters<GoogleGenAI['interactions']['create']>[0]['input'], schema: object = RECEIPT_OUTPUT_SCHEMA) {
         const interaction = await this.GEMINI.interactions.create({
             model,
             input,
             response_format: {
                 type: 'text',
                 mime_type: 'application/json',
-                schema: RECEIPT_OUTPUT_SCHEMA
+                schema: schema as typeof RECEIPT_OUTPUT_SCHEMA
             }
         }, { retries: { strategy: 'none' }, timeout_ms: ATTEMPT_TIMEOUT_MS });
 

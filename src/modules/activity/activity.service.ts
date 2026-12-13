@@ -7,6 +7,10 @@ import { Activity } from './entity/activity.entity.js';
 
 // ___SERVICE___
 import { NotificationService } from '../notification/notification.service.js';
+import { PushService } from '../push/push.service.js';
+
+// ___PUSH___
+import { buildPushMessage } from '../push/push-message.js';
 
 // ___CONST___
 import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
@@ -22,6 +26,7 @@ export class ActivityService {
     constructor(
         @InjectRepository(Activity) private readonly activityRepository: Repository<Activity>,
         private readonly notificationService: NotificationService,
+        private readonly pushService: PushService,
     ) {}
 
     public async log(
@@ -41,10 +46,36 @@ export class ActivityService {
 
         // A failed notification must never roll back or fail the action that was just performed.
         try {
-            await this.notificationService.notifyHouse(houseUuid, activity.uuid, userUuid, action);
+            const recipientUuids = await this.notificationService.notifyHouse(houseUuid, activity.uuid, userUuid, action);
+            await this.push(activity, recipientUuids);
         } catch (error) {
             this.logger.error(`Could not notify house ${houseUuid} about ${action}`, error instanceof Error ? error.stack : String(error));
         }
+    }
+
+    /** Awaited on purpose: a serverless function may be frozen the moment the response is sent. */
+    private async push(activity: Activity, recipientUuids: string[]) {
+        if (recipientUuids.length === 0) {
+            return;
+        }
+
+        const full = await this.activityRepository.findOne({
+            where: { uuid: activity.uuid },
+            relations: { house: true, user: true },
+        });
+
+        if (!full) {
+            return;
+        }
+
+        await this.pushService.sendToUsers(recipientUuids, buildPushMessage({
+            houseName: full.house.name,
+            houseUuid: full.house.uuid,
+            actorName: full.user?.name ?? null,
+            action: full.action,
+            entityUuid: full.entity_uuid,
+            payload: full.payload,
+        }));
     }
 
     public async list(houseUuid: string, page: number, limit: number) {

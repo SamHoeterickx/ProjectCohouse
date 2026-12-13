@@ -26,22 +26,22 @@ export class NotificationService {
         private readonly houseAccessService: HouseAccessService,
     ) {}
 
-    /** Creates a notification for every housemate except the one who did the action. */
+    /** Creates a notification for every housemate except the one who did the action. Returns who was notified. */
     public async notifyHouse(
         houseUuid: string,
         activityUuid: string,
         actorUuid: string | null,
         action: E_ACTIVITY_ACTION,
-    ) {
+    ): Promise<string[]> {
         if (!shouldNotify(action)) {
-            return;
+            return [];
         }
 
         const members = await this.houseAccessService.getMembers(houseUuid);
         const recipients = members.filter((membership) => membership.user.uuid !== actorUuid);
 
         if (recipients.length === 0) {
-            return;
+            return [];
         }
 
         await this.notificationRepository.insert(recipients.map((membership) => ({
@@ -49,6 +49,8 @@ export class NotificationService {
             house: { uuid: houseUuid },
             activity: { uuid: activityUuid },
         })));
+
+        return recipients.map((membership) => membership.user.uuid);
     }
 
     public async list(userUuid: string, filter: NotificationFilterDto) {

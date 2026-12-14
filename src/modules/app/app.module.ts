@@ -19,6 +19,7 @@ import { ShoppingListModule } from '../shopping-list/shopping-list.module.js';
 import { RecipeModule } from '../recipe/recipe.module.js';
 import { NotificationModule } from '../notification/notification.module.js';
 import { PushModule } from '../push/push.module.js';
+import { GuestModule } from '../guest/guest.module.js';
 import { HealthModule } from '../health/health.module.js';
 
 // ___SERVICE___
@@ -77,6 +78,7 @@ import { AppController } from './app.controller.js';
     RecipeModule,
     NotificationModule,
     PushModule,
+    GuestModule,
     HealthModule,
   ],
   controllers: [AppController],

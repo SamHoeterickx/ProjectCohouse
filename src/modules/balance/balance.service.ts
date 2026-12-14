@@ -52,9 +52,10 @@ export class BalanceService {
         const memberUuids = new Set(members.map((member) => member.user.uuid));
         const users = await this.userRepository.find({
             where: { uuid: In([...totals.keys()]) },
-            select: { uuid: true, name: true },
+            select: { uuid: true, name: true, is_guest: true },
         });
         const names = new Map(users.map((user) => [user.uuid, user.name]));
+        const guestUuids = new Set(users.filter((user) => user.is_guest).map((user) => user.uuid));
 
         const net = new Map([...totals].map(([uuid, total]) => [uuid, netBalance(total)]));
 
@@ -63,6 +64,7 @@ export class BalanceService {
             .map(([uuid, total]) => ({
                 user: { uuid, name: names.get(uuid) ?? 'Unknown' },
                 is_member: memberUuids.has(uuid),
+                is_guest: guestUuids.has(uuid),
                 paid_in_cents: total.paid,
                 share_in_cents: total.share,
                 settlements_sent_in_cents: total.sent,

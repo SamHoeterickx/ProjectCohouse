@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import type { Relation } from "typeorm";
 import { Exclude } from "class-transformer";
 import { HouseUser } from "./house_user.entity.js";
 import { House } from "../../house/entity/house.entity.js";
@@ -18,6 +19,17 @@ export class User {
     @Exclude()
     @Column()
     password: string;
+
+    /**
+     * A guest is a login-less user that belongs to one house (someone who eats along now and then).
+     * It takes part in expenses and settlements like a housemate but is never a house member.
+     */
+    @Column({ type: 'boolean', default: false })
+    is_guest: boolean;
+
+    @Index()
+    @ManyToOne(() => House, { nullable: true, onDelete: 'CASCADE' })
+    guest_house: Relation<House> | null;
 
     @OneToMany(
         () => HouseUser, 

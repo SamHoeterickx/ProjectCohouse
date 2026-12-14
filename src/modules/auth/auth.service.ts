@@ -28,9 +28,11 @@ export class AuthService {
             uuid: true,
             email: true,
             password: true,
+            is_guest: true,
         });
 
-        if (!user) {
+        // Guests have no real credentials and can never sign in.
+        if (!user || user.is_guest) {
             throw new UnauthorizedException('Invalid credentials');
         }
 

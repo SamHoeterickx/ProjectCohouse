@@ -42,4 +42,27 @@ describe('NotificationService', () => {
 
         expect(insert).toHaveBeenCalledTimes(1);
     });
+
+    it('only notifies the audience when one is given', async () => {
+        getMembers.mockResolvedValue([
+            { user: { uuid: 'actor' } },
+            { user: { uuid: 'jannes' } },
+            { user: { uuid: 'eva' } },
+        ]);
+
+        const notified = await service.notifyHouse('house', 'activity', 'actor', E_ACTIVITY_ACTION.EXPENSE_UPDATED, ['actor', 'jannes']);
+
+        expect(notified).toEqual(['jannes']);
+        expect(insert).toHaveBeenCalledWith([
+            { user: { uuid: 'jannes' }, house: { uuid: 'house' }, activity: { uuid: 'activity' } },
+        ]);
+    });
+
+    it('notifies nobody for an empty audience', async () => {
+        getMembers.mockResolvedValue([{ user: { uuid: 'jannes' } }]);
+
+        await service.notifyHouse('house', 'activity', 'actor', E_ACTIVITY_ACTION.EXPENSE_UPDATED, []);
+
+        expect(insert).not.toHaveBeenCalled();
+    });
 });

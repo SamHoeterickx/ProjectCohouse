@@ -35,6 +35,8 @@ export class ActivityService {
         action: E_ACTIVITY_ACTION,
         entityUuid?: string | null,
         payload?: Record<string, unknown>,
+        /** Limits who is notified to these users; the activity itself stays visible to the whole house. */
+        audience?: string[],
     ) {
         const activity = await this.activityRepository.save(this.activityRepository.create({
             house: { uuid: houseUuid },
@@ -46,7 +48,7 @@ export class ActivityService {
 
         // A failed notification must never roll back or fail the action that was just performed.
         try {
-            const recipientUuids = await this.notificationService.notifyHouse(houseUuid, activity.uuid, userUuid, action);
+            const recipientUuids = await this.notificationService.notifyHouse(houseUuid, activity.uuid, userUuid, action, audience);
             await this.push(activity, recipientUuids);
         } catch (error) {
             this.logger.error(`Could not notify house ${houseUuid} about ${action}`, error instanceof Error ? error.stack : String(error));

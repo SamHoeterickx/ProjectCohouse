@@ -69,7 +69,7 @@ export class SettlementService {
             from_user: dto.from_user,
             to_user: dto.to_user,
             amount_in_cents: dto.amount_in_cents,
-        });
+        }, [dto.from_user, dto.to_user]);
 
         return {
             message: 'Settlement created successfully',
@@ -86,7 +86,7 @@ export class SettlementService {
             from_user: settlement.from_user.uuid,
             to_user: settlement.to_user.uuid,
             amount_in_cents: settlement.amount_in_cents,
-        });
+        }, [settlement.from_user.uuid, settlement.to_user.uuid]);
 
         return {
             message: 'Settlement deleted successfully',

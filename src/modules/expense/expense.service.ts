@@ -50,7 +50,7 @@ export class ExpenseService {
             title: expense.title,
             amount_in_cents: expense.amount_in_cents,
             recurring: Boolean(recurringExpenseUuid),
-        });
+        }, this.participantUuids(await this.findOneOrFail(houseUuid, expense.uuid)));
 
         return {
             message: 'Expense created successfully',
@@ -75,10 +75,13 @@ export class ExpenseService {
             await this.persist(manager, entity, houseUuid, dto);
         });
 
+        // Before and after: someone who was taken out of the expense should hear about it too.
+        const updated = await this.findOneOrFail(houseUuid, expenseUuid);
+
         await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.EXPENSE_UPDATED, expenseUuid, {
             title: dto.title,
             amount_in_cents: dto.amount_in_cents,
-        });
+        }, [...new Set([...this.participantUuids(existing), ...this.participantUuids(updated)])]);
 
         return {
             message: 'Expense updated successfully',
@@ -94,7 +97,7 @@ export class ExpenseService {
         await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.EXPENSE_DELETED, expenseUuid, {
             title: expense.title,
             amount_in_cents: expense.amount_in_cents,
-        });
+        }, this.participantUuids(expense));
 
         return {
             message: 'Expense deleted successfully',
@@ -262,6 +265,11 @@ export class ExpenseService {
         }
 
         return query;
+    }
+
+    /** Everyone who is part of the expense: the payer and each housemate with a share. */
+    private participantUuids(expense: Expense): string[] {
+        return [...new Set([expense.paid_by.uuid, ...expense.splits.map((split) => split.user.uuid)])];
     }
 
     private async findOneOrFail(houseUuid: string, expenseUuid: string) {

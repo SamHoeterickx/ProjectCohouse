@@ -20,6 +20,7 @@ import { RECIPE_OUTPUT_SCHEMA, RECIPE_PROMPT } from '../../shared/const/recipe.c
 
 // ___UTILS___
 import { today } from '../../shared/utils/date/date.util.js';
+import { isSpice } from './spice.js';
 
 // ___MAPPER___
 import { toPublicUser } from '../../shared/mappers/user.mapper.js';
@@ -174,15 +175,18 @@ export class RecipeService {
         };
     }
 
-    public async addToShoppingList(houseUuid: string, uuid: string, userUuid: string, indexes?: number[]) {
+    public async addToShoppingList(houseUuid: string, uuid: string, userUuid: string, indexes?: number[], amounts?: string[]) {
         const recipe = await this.findOneOrFail(houseUuid, uuid);
 
+        // Without an explicit pick, leave out spices: people already have those at home.
+        // An explicit pick is always respected.
         const wanted = indexes ? new Set(indexes) : null;
         const entries = recipe.ingredients
-            .filter((_, index) => !wanted || wanted.has(index))
-            .map((ingredient) => ({
+            .map((ingredient, index) => ({ ingredient, index }))
+            .filter(({ ingredient, index }) => (wanted ? wanted.has(index) : !isSpice(ingredient.name)))
+            .map(({ ingredient, index }) => ({
                 name: ingredient.name,
-                notes: [ingredient.amount, `voor ${recipe.title}`].filter(Boolean).join(' · '),
+                notes: [amounts?.[index] ?? ingredient.amount, `voor ${recipe.title}`].filter(Boolean).join(' · '),
             }));
 
         const result = await this.shoppingListService.addMany(houseUuid, entries, userUuid, {

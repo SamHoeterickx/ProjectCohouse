@@ -150,6 +150,6 @@ export class RecipeController {
     ) {
         await this.houseAccessService.getMembership(houseUuid, user.uuid);
 
-        return await this.recipeService.addToShoppingList(houseUuid, recipeUuid, user.uuid, dto.indexes);
+        return await this.recipeService.addToShoppingList(houseUuid, recipeUuid, user.uuid, dto.indexes, dto.amounts);
     }
 }

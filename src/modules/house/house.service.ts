@@ -57,6 +57,7 @@ export class HouseService {
     public async getHouse(houseUuid: string, userUuid: string){
         const membership = await this.houseAccessService.getMembership(houseUuid, userUuid);
         const members = await this.houseAccessService.getMembers(houseUuid);
+        const guests = await this.houseAccessService.getGuests(houseUuid);
 
         return {
             message: 'House retrieved successfully',
@@ -70,6 +71,7 @@ export class HouseService {
                     name: member.user.name,
                     role: member.role,
                 })),
+                guests: guests.map((guest) => ({ uuid: guest.uuid, name: guest.name })),
             },
         }
     }

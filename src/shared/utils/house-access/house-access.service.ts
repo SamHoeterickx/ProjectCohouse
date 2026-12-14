@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 
 // ___ENTITY___
 import { HouseUser } from '../../../modules/user/entity/house_user.entity.js';
+import { User } from '../../../modules/user/entity/user.entity.js';
 
 // ___CONST___
 import { E_USER_ROLES } from '../../const/enum.js';
@@ -13,6 +14,7 @@ export class HouseAccessService {
 
     constructor(
         @InjectRepository(HouseUser) private readonly houseUserRepository: Repository<HouseUser>,
+        @InjectRepository(User) private readonly userRepository: Repository<User>,
     ) {}
 
     /** Returns the membership (with house) or throws 404 so non-members can't probe house ids. */
@@ -49,9 +51,21 @@ export class HouseAccessService {
         });
     }
 
+    /** The house's guests: login-less people that can share expenses and settle up. */
+    public async getGuests(houseUuid: string) {
+        return this.userRepository.find({
+            where: { is_guest: true, guest_house: { uuid: houseUuid } },
+            order: { name: 'ASC' },
+        });
+    }
+
+    /** Housemates and the house's guests may take part in expenses and settlements. */
     public async assertMembers(houseUuid: string, userUuids: string[]) {
-        const members = await this.getMembers(houseUuid);
-        const memberUuids = new Set(members.map((membership) => membership.user.uuid));
+        const [members, guests] = await Promise.all([this.getMembers(houseUuid), this.getGuests(houseUuid)]);
+        const memberUuids = new Set([
+            ...members.map((membership) => membership.user.uuid),
+            ...guests.map((guest) => guest.uuid),
+        ]);
         const unknown = [...new Set(userUuids)].filter((uuid) => !memberUuids.has(uuid));
 
         if (unknown.length > 0) {

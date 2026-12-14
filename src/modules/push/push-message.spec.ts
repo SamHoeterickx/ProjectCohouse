@@ -30,6 +30,19 @@ describe('buildPushMessage', () => {
     });
 });
 
+describe('checked digest', () => {
+    const build = (payload: Record<string, unknown>) => buildPushMessage({
+        houseName: 'Kot', houseUuid: 'h1', actorName: 'Sam', action: E_ACTIVITY_ACTION.SHOPPING_ITEMS_CHECKED, entityUuid: null, payload,
+    });
+
+    it('names a few items, counts many', () => {
+        expect(build({ count: 1, names: ['melk'] }).body).toBe('Sam vinkte "melk" af');
+        expect(build({ count: 3, names: ['melk', 'brood', 'kaas'] }).body).toBe('Sam vinkte "melk", "brood" en "kaas" af');
+        expect(build({ count: 8, names: [] }).body).toBe('Sam vinkte 8 items af');
+        expect(build({ count: 8, names: [] }).url).toBe('/h/h1/shopping-list');
+    });
+});
+
 describe('pushTarget', () => {
     it('opens the recipe, or the list when it was deleted', () => {
         expect(pushTarget('h1', E_ACTIVITY_ACTION.RECIPE_COOKED, 'r1')).toBe('/h/h1/recipes/r1');

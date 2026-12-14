@@ -49,6 +49,8 @@ export enum E_ACTIVITY_ACTION {
     SHOPPING_ITEM_UNCHECKED = 'shopping_item_unchecked',
     SHOPPING_ITEM_DELETED = 'shopping_item_deleted',
     SHOPPING_LIST_CLEARED = 'shopping_list_cleared',
+    /** Digest of several checked items; the single-item checks themselves stay silent. */
+    SHOPPING_ITEMS_CHECKED = 'shopping_items_checked',
     RECIPE_ADDED = 'recipe_added',
     RECIPE_UPDATED = 'recipe_updated',
     RECIPE_DELETED = 'recipe_deleted',

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 
 // ___ENTITY___
 import { ShoppingItem } from './entity/shopping-item.entity.js';
@@ -19,6 +19,9 @@ import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
 // ___MAPPER___
 import { toPublicUser } from '../../shared/mappers/user.mapper.js';
 
+/** Checked items drop off the list (they stay in the database) this long after they were ticked. */
+export const CHECKED_ARCHIVE_MS = 2.5 * 60 * 60 * 1000;
+
 @Injectable()
 export class ShoppingListService {
 
@@ -28,10 +31,17 @@ export class ShoppingListService {
         private readonly checkedDigest: CheckedDigestService,
     ) {}
 
-    /** Open items first (oldest first), checked items after (most recently checked first). */
+    /**
+     * Open items first (oldest first), checked items after (most recently checked first).
+     * Items checked more than CHECKED_ARCHIVE_MS ago are archived: no longer listed or counted.
+     */
     public async list(houseUuid: string) {
+        const archiveBefore = new Date(Date.now() - CHECKED_ARCHIVE_MS);
         const items = await this.shoppingItemRepository.find({
-            where: { house: { uuid: houseUuid } },
+            where: [
+                { house: { uuid: houseUuid }, checked: false },
+                { house: { uuid: houseUuid }, checked: true, checked_at: MoreThan(archiveBefore) },
+            ],
             relations: { added_by: true, checked_by: true },
             order: { checked: 'ASC', created_at: 'ASC' },
         });

@@ -7,6 +7,20 @@ export interface IPushMessage {
     url: string;
 }
 
+function describeChecked(data: Record<string, unknown>): string {
+    const names = Array.isArray(data.names) ? data.names.filter((name): name is string => typeof name === 'string') : [];
+    const count = typeof data.count === 'number' ? data.count : names.length;
+
+    // Names are only kept for the first few items; with more, a count reads better.
+    if (count > 0 && names.length === count && count <= 3) {
+        const quoted = names.map((name) => `"${name}"`);
+        const list = quoted.length > 1 ? `${quoted.slice(0, -1).join(', ')} en ${quoted[quoted.length - 1]}` : quoted[0];
+        return `vinkte ${list} af`;
+    }
+
+    return `vinkte ${count} items af`;
+}
+
 /** One-line Dutch summary of an activity, e.g. `zette "melk" op de boodschappenlijst`. */
 export function describeActivity(action: E_ACTIVITY_ACTION, payload: Record<string, unknown> | null | undefined): string {
     const data = payload ?? {};
@@ -20,6 +34,7 @@ export function describeActivity(action: E_ACTIVITY_ACTION, payload: Record<stri
         case E_ACTIVITY_ACTION.SHOPPING_ITEM_UNCHECKED: return `zette ${item} terug op de lijst`;
         case E_ACTIVITY_ACTION.SHOPPING_ITEM_DELETED: return `haalde ${item} van de lijst`;
         case E_ACTIVITY_ACTION.SHOPPING_LIST_CLEARED: return 'ruimde de afgevinkte items op';
+        case E_ACTIVITY_ACTION.SHOPPING_ITEMS_CHECKED: return describeChecked(data);
         case E_ACTIVITY_ACTION.RECIPE_ADDED: return `voegde het recept ${title} toe`;
         case E_ACTIVITY_ACTION.RECIPE_UPDATED: return `paste het recept ${title} aan`;
         case E_ACTIVITY_ACTION.RECIPE_DELETED: return `verwijderde het recept ${title}`;

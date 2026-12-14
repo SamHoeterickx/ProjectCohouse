@@ -7,6 +7,7 @@ import { ShoppingItem } from './entity/shopping-item.entity.js';
 
 // ___SERVICE___
 import { ActivityService } from '../activity/activity.service.js';
+import { CheckedDigestService } from './checked-digest.service.js';
 
 // ___DTO___
 import { CreateShoppingItemDto } from './dto/create-shopping-item.dto.js';
@@ -24,6 +25,7 @@ export class ShoppingListService {
     constructor(
         @InjectRepository(ShoppingItem) private readonly shoppingItemRepository: Repository<ShoppingItem>,
         private readonly activityService: ActivityService,
+        private readonly checkedDigest: CheckedDigestService,
     ) {}
 
     /** Open items first (oldest first), checked items after (most recently checked first). */
@@ -155,6 +157,12 @@ export class ShoppingListService {
                 uuid,
                 { name: item.name },
             );
+
+            if (checked) {
+                this.checkedDigest.record(houseUuid, userUuid, item.name);
+            } else {
+                this.checkedDigest.cancel(houseUuid, userUuid, item.name);
+            }
         }
 
         return {

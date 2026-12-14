@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 // ___SERVICE___
 import { ShoppingListService } from './shopping-list.service.js';
+import { CheckedDigestService } from './checked-digest.service.js';
 
 // ___CONTROLLER___
 import { ShoppingListController } from './shopping-list.controller.js';
@@ -23,7 +24,7 @@ import { ShoppingItem } from './entity/shopping-item.entity.js';
         HouseAccessModule,
     ],
     controllers: [ShoppingListController],
-    providers: [ShoppingListService],
+    providers: [ShoppingListService, CheckedDigestService],
     exports: [ShoppingListService],
 })
 export class ShoppingListModule {}

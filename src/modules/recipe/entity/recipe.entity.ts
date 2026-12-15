@@ -45,6 +45,10 @@ export class Recipe {
     @Column({ type: 'boolean', default: false })
     favorite: boolean;
 
+    /** Secret in the public link; null while the recipe is not shared. Clearing it revokes the link. */
+    @Column({ type: 'varchar', length: 64, nullable: true, unique: true })
+    share_token: string | null;
+
     @Column({ type: 'date', nullable: true })
     last_cooked_at: string | null;
 

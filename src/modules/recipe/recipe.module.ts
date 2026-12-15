@@ -7,6 +7,7 @@ import { RecipeService } from './recipe.service.js';
 
 // ___CONTROLLER___
 import { RecipeController } from './recipe.controller.js';
+import { SharedRecipeController } from './shared-recipe.controller.js';
 
 // ___MODULE___
 import { ActivityModule } from '../activity/activity.module.js';
@@ -26,7 +27,7 @@ import { Recipe } from './entity/recipe.entity.js';
         GeminiModule,
         HouseAccessModule,
     ],
-    controllers: [RecipeController],
+    controllers: [RecipeController, SharedRecipeController],
     providers: [RecipeService],
 })
 export class RecipeModule {}

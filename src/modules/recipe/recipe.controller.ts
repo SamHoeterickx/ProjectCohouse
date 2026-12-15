@@ -130,6 +130,28 @@ export class RecipeController {
         return await this.recipeService.setFavorite(houseUuid, recipeUuid, dto.favorite);
     }
 
+    @Post(':recipeUuid/share')
+    public async share(
+        @Param('houseUuid', ParseUUIDPipe) houseUuid: string,
+        @Param('recipeUuid', ParseUUIDPipe) recipeUuid: string,
+        @CurrentUser() user: User,
+    ) {
+        await this.houseAccessService.getMembership(houseUuid, user.uuid);
+
+        return await this.recipeService.share(houseUuid, recipeUuid);
+    }
+
+    @Delete(':recipeUuid/share')
+    public async unshare(
+        @Param('houseUuid', ParseUUIDPipe) houseUuid: string,
+        @Param('recipeUuid', ParseUUIDPipe) recipeUuid: string,
+        @CurrentUser() user: User,
+    ) {
+        await this.houseAccessService.getMembership(houseUuid, user.uuid);
+
+        return await this.recipeService.unshare(houseUuid, recipeUuid);
+    }
+
     @Post(':recipeUuid/cooked')
     public async cooked(
         @Param('houseUuid', ParseUUIDPipe) houseUuid: string,

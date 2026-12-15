@@ -1,4 +1,4 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { RecipeService } from './recipe.service.js';
 import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
 
@@ -6,14 +6,16 @@ describe('RecipeService', () => {
     const promptText = vi.fn();
     const addMany = vi.fn();
     const findOne = vi.fn();
+    const update = vi.fn();
     let service: RecipeService;
 
     beforeEach(() => {
         promptText.mockReset();
         addMany.mockReset();
         findOne.mockReset();
+        update.mockReset();
         service = new RecipeService(
-            { findOne } as never,
+            { findOne, update } as never,
             {} as never,
             { addMany } as never,
             { promptText } as never,
@@ -87,6 +89,43 @@ describe('RecipeService', () => {
             await service.addToShoppingList('house', 'r1', 'user');
 
             expect(addMany.mock.calls[0][1]).toHaveLength(3);
+        });
+    });
+
+    describe('sharing', () => {
+        const recipe = { uuid: 'r1', title: 'Pasta', ingredients: [], tags: [], share_token: null, added_by: null };
+
+        it('creates a token once and keeps it on later calls', async () => {
+            findOne.mockResolvedValue(recipe);
+            const first = await service.share('h1', 'r1');
+            const token = first.data.share_token!;
+            expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+            expect(update).toHaveBeenCalledWith('r1', { share_token: token });
+
+            update.mockClear();
+            findOne.mockResolvedValue({ ...recipe, share_token: token });
+            const again = await service.share('h1', 'r1');
+            expect(again.data.share_token).toBe(token);
+            expect(update).not.toHaveBeenCalled();
+        });
+
+        it('revokes the link', async () => {
+            findOne.mockResolvedValue({ ...recipe, share_token: 'abc' });
+            const result = await service.unshare('h1', 'r1');
+            expect(update).toHaveBeenCalledWith('r1', { share_token: null });
+            expect(result.data.share_token).toBeNull();
+        });
+
+        it('shows a shared recipe without house or author details', async () => {
+            findOne.mockResolvedValue({ ...recipe, share_token: 'abc', instructions: 'Koken', source_url: null, servings: 2, prep_minutes: 10, house: { uuid: 'h1' } });
+            const result = await service.getShared('abc');
+            expect(Object.keys(result.data).sort()).toEqual(['ingredients', 'instructions', 'prep_minutes', 'servings', 'source_url', 'tags', 'title']);
+        });
+
+        it('404s on an unknown or oversized token', async () => {
+            findOne.mockResolvedValue(null);
+            await expect(service.getShared('nope')).rejects.toBeInstanceOf(NotFoundException);
+            await expect(service.getShared('x'.repeat(65))).rejects.toBeInstanceOf(NotFoundException);
         });
     });
 });

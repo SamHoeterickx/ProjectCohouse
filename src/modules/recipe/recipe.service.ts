@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
@@ -160,6 +161,57 @@ export class RecipeService {
         };
     }
 
+    /** Turns the public link on (idempotent: an existing link keeps working) and returns the token. */
+    public async share(houseUuid: string, uuid: string) {
+        const recipe = await this.findOneOrFail(houseUuid, uuid);
+        const token = recipe.share_token ?? randomBytes(24).toString('base64url');
+
+        if (!recipe.share_token) {
+            await this.recipeRepository.update(recipe.uuid, { share_token: token });
+        }
+
+        return {
+            message: 'Recipe is now shared',
+            data: this.map({ ...recipe, share_token: token }),
+        };
+    }
+
+    /** Revokes the public link; the old URL stops working at once. */
+    public async unshare(houseUuid: string, uuid: string) {
+        const recipe = await this.findOneOrFail(houseUuid, uuid);
+
+        await this.recipeRepository.update(recipe.uuid, { share_token: null });
+
+        return {
+            message: 'Recipe is no longer shared',
+            data: this.map({ ...recipe, share_token: null }),
+        };
+    }
+
+    /** What anyone with the link sees: the recipe itself, nothing about the house or who added it. */
+    public async getShared(token: string) {
+        const recipe = token.length <= 64
+            ? await this.recipeRepository.findOne({ where: { share_token: token } })
+            : null;
+
+        if (!recipe) {
+            throw new NotFoundException('This recipe is not shared (anymore)');
+        }
+
+        return {
+            message: 'Shared recipe retrieved successfully',
+            data: {
+                title: recipe.title,
+                ingredients: recipe.ingredients,
+                instructions: recipe.instructions,
+                source_url: recipe.source_url,
+                servings: recipe.servings,
+                prep_minutes: recipe.prep_minutes,
+                tags: recipe.tags,
+            },
+        };
+    }
+
     /** "We cooked this tonight": feeds the "longest ago" sort so the same dishes don't keep coming back. */
     public async markCooked(houseUuid: string, uuid: string, userUuid: string) {
         const recipe = await this.findOneOrFail(houseUuid, uuid);
@@ -308,6 +360,7 @@ export class RecipeService {
             prep_minutes: recipe.prep_minutes,
             tags: recipe.tags,
             favorite: recipe.favorite,
+            share_token: recipe.share_token,
             last_cooked_at: recipe.last_cooked_at,
             added_by: toPublicUser(recipe.added_by),
             created_at: recipe.created_at,

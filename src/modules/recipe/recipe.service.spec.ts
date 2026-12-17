@@ -1,4 +1,4 @@
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { RecipeService } from './recipe.service.js';
 import { E_ACTIVITY_ACTION } from '../../shared/const/enum.js';
 
@@ -126,6 +126,12 @@ describe('RecipeService', () => {
             findOne.mockResolvedValue(null);
             await expect(service.getShared('nope')).rejects.toBeInstanceOf(NotFoundException);
             await expect(service.getShared('x'.repeat(65))).rejects.toBeInstanceOf(NotFoundException);
+        });
+    });
+
+    describe('parseUrl', () => {
+        it('refuses addresses that point inward before fetching anything', async () => {
+            await expect(service.parseUrl('http://127.0.0.1/admin')).rejects.toBeInstanceOf(BadRequestException);
         });
     });
 });

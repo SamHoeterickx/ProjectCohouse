@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 
 // ___SERVICE___
 import { RecipeService } from './recipe.service.js';
@@ -70,7 +70,11 @@ export class RecipeController {
     ) {
         await this.houseAccessService.getMembership(houseUuid, user.uuid);
 
-        return await this.recipeService.parse(dto.text);
+        if (!dto.text && !dto.url) {
+            throw new BadRequestException('Provide the recipe text or a link');
+        }
+
+        return dto.url ? await this.recipeService.parseUrl(dto.url) : await this.recipeService.parse(dto.text!);
     }
 
     @Post()

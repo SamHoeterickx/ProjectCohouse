@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
@@ -22,6 +22,8 @@ import { RECIPE_OUTPUT_SCHEMA, RECIPE_PROMPT } from '../../shared/const/recipe.c
 // ___UTILS___
 import { today } from '../../shared/utils/date/date.util.js';
 import { isSpice } from './spice.js';
+import { assertPublicUrl, fetchPublicPage, PageFetchError, UnsafeUrlError } from '../../shared/utils/web-page/safe-fetch.util.js';
+import { pageToRecipeText } from '../../shared/utils/web-page/page-text.util.js';
 
 // ___MAPPER___
 import { toPublicUser } from '../../shared/mappers/user.mapper.js';
@@ -253,6 +255,34 @@ export class RecipeService {
         };
     }
 
+    /** Reads a recipe from a public web page and remembers where it came from. */
+    public async parseUrl(link: string) {
+        let html: string;
+        try {
+            assertPublicUrl(link);
+            html = await fetchPublicPage(link);
+        } catch (error) {
+            if (error instanceof UnsafeUrlError || error instanceof PageFetchError) {
+                throw new BadRequestException(error.message);
+            }
+            throw error;
+        }
+
+        const text = pageToRecipeText(html);
+        if (!text) {
+            // Typically an app that builds its page with JavaScript (e.g. shared chat links): nothing to read for a server.
+            throw new UnprocessableEntityException(
+                isChatShareLink(link)
+                    ? 'Gedeelde chatlinks (zoals ChatGPT) kan de app niet lezen. Open de chat, kopieer het recept en plak de tekst hier.'
+                    : 'Op deze pagina staat geen leesbare tekst. Open de pagina, kopieer het recept en plak de tekst hier.',
+            );
+        }
+
+        const result = await this.parse(text);
+
+        return { ...result, data: { ...result.data, source_url: link.slice(0, 500) } };
+    }
+
     /**
      * Turns pasted text (an Instagram caption, a website, a note) into a recipe draft.
      * Nothing is stored: the client shows the draft so the user can correct it before saving.
@@ -366,5 +396,16 @@ export class RecipeService {
             created_at: recipe.created_at,
             updated_at: recipe.updated_at,
         };
+    }
+}
+
+/** Shared AI chats are filled in by JavaScript, so a server only ever sees an empty shell. */
+function isChatShareLink(link: string) {
+    try {
+        const host = new URL(link).hostname.toLowerCase();
+        return ['chatgpt.com', 'chat.openai.com', 'claude.ai', 'gemini.google.com', 'g.co', 'copilot.microsoft.com', 'perplexity.ai']
+            .some((domain) => host === domain || host.endsWith(`.${domain}`));
+    } catch {
+        return false;
     }
 }

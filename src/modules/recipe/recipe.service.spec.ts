@@ -29,7 +29,7 @@ describe('RecipeService', () => {
                 servings: 2,
                 prep_minutes: 0,
                 ingredients: [{ name: ' spaghetti ', amount: '200 g' }, { name: '  ', amount: '1' }, { name: 'ei' }],
-                instructions: ' 1. Koken ',
+                steps: [' Koken ', 'Serveren'],
                 tags: ['Pasta', 'pasta', ' Snel '],
             });
 
@@ -38,7 +38,7 @@ describe('RecipeService', () => {
             expect(data).toEqual({
                 title: 'Spaghetti carbonara',
                 ingredients: [{ name: 'spaghetti', amount: '200 g' }, { name: 'ei', amount: '' }],
-                instructions: '1. Koken',
+                instructions: 'Koken\nServeren',
                 servings: 2,
                 prep_minutes: null,
                 tags: ['pasta', 'snel'],

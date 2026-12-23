@@ -15,10 +15,14 @@ export const RECIPE_OUTPUT_SCHEMA = {
                 required: ['name', 'amount'],
             },
         },
-        instructions: { type: 'string', description: 'Bereiding in genummerde stappen, één stap per regel.' },
+        steps: {
+            type: 'array',
+            items: { type: 'string', description: 'Eén handeling of kleine groep handelingen, zonder nummer.' },
+            description: 'De bereiding, één stap per element, in volgorde.',
+        },
         tags: { type: 'array', items: { type: 'string' }, description: 'Maximaal 5 korte labels in kleine letters.' },
     },
-    required: ['title', 'ingredients', 'instructions', 'tags'],
+    required: ['title', 'ingredients', 'steps', 'tags'],
 };
 
 export const RECIPE_PROMPT = `
@@ -29,7 +33,8 @@ export const RECIPE_PROMPT = `
     1. Behoud de taal van het recept. Verzin niets: zet alleen over wat in de tekst staat.
     2. Splits elk ingrediënt in 'name' (zonder hoeveelheid) en 'amount' (hoeveelheid met eenheid, of een lege string).
     3. Laat hashtags, @-vermeldingen, emoji's en reclame weg.
-    4. 'instructions': de bereiding in korte genummerde stappen, één per regel ("1. ...").
+    4. 'steps': de bereiding als losse, korte stappen in volgorde, elk een apart element en zonder nummer.
+       Staat de bereiding als één lange alinea in de tekst, splits die dan per handeling.
     5. 'tags': maximaal 5 korte labels in kleine letters, bij voorkeur uit: vegetarisch, vegan, vlees, vis, pasta, rijst,
        soep, ovenschotel, salade, snel, ontbijt, dessert, zoet, pittig.
     6. Staat er geen recept in de tekst? Geef dan een lege ingrediëntenlijst terug.

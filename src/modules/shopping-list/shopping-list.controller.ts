@@ -8,6 +8,7 @@ import { HouseAccessService } from '../../shared/utils/house-access/house-access
 import { CreateShoppingItemDto } from './dto/create-shopping-item.dto.js';
 import { UpdateShoppingItemDto } from './dto/update-shopping-item.dto.js';
 import { CheckShoppingItemDto } from './dto/check-shopping-item.dto.js';
+import { ReorderShoppingItemsDto } from './dto/reorder-shopping-items.dto.js';
 
 // ___ENTITY___
 import { User } from '../user/entity/user.entity.js';
@@ -57,6 +58,18 @@ export class ShoppingListController {
         await this.houseAccessService.getMembership(houseUuid, user.uuid);
 
         return await this.shoppingListService.clearChecked(houseUuid, user.uuid);
+    }
+
+    // Also static: before ':itemUuid'.
+    @Put('order')
+    public async reorder(
+        @Param('houseUuid', ParseUUIDPipe) houseUuid: string,
+        @Body() dto: ReorderShoppingItemsDto,
+        @CurrentUser() user: User,
+    ) {
+        await this.houseAccessService.getMembership(houseUuid, user.uuid);
+
+        return await this.shoppingListService.reorder(houseUuid, dto.uuids);
     }
 
     @Put(':itemUuid')

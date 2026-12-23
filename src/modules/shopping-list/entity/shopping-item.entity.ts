@@ -26,6 +26,10 @@ export class ShoppingItem {
     @Column({ type: 'boolean', default: false })
     checked: boolean;
 
+    /** Hand-picked place among the open items; null (not placed yet) sorts after the placed ones. */
+    @Column({ type: 'integer', nullable: true })
+    position: number | null;
+
     @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
     added_by: Relation<User> | null;
 

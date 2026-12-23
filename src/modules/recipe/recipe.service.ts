@@ -22,6 +22,7 @@ import { RECIPE_OUTPUT_SCHEMA, RECIPE_PROMPT } from '../../shared/const/recipe.c
 // ___UTILS___
 import { today } from '../../shared/utils/date/date.util.js';
 import { isSpice } from './spice.js';
+import { toInstructions } from './recipe-steps.js';
 import { assertPublicUrl, fetchPublicPage, PageFetchError, UnsafeUrlError } from '../../shared/utils/web-page/safe-fetch.util.js';
 import { pageToRecipeText } from '../../shared/utils/web-page/page-text.util.js';
 
@@ -314,7 +315,7 @@ export class RecipeService {
             data: {
                 title: parsed.title.trim().slice(0, 150),
                 ingredients: ingredients.slice(0, 100),
-                instructions: typeof parsed.instructions === 'string' ? parsed.instructions.trim().slice(0, 10000) : '',
+                instructions: toInstructions(parsed.steps).slice(0, 10000),
                 servings: positive(parsed.servings),
                 prep_minutes: positive(parsed.prep_minutes),
                 tags: normalizeTags(Array.isArray(parsed.tags) ? parsed.tags.filter((tag): tag is string => typeof tag === 'string') : []).slice(0, 5),

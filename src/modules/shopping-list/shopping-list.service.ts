@@ -32,7 +32,28 @@ export class ShoppingListService {
     ) {}
 
     /**
-     * Open items first (oldest first), checked items after (most recently checked first).
+     * Stores a hand-picked order for the open items. Unknown ids are ignored; open items that are not
+     * named (added by a housemate meanwhile) stay behind the named ones.
+     */
+    public async reorder(houseUuid: string, uuids: string[]) {
+        const open = await this.shoppingItemRepository.find({
+            where: { house: { uuid: houseUuid }, checked: false },
+            select: { uuid: true, position: true, created_at: true },
+            order: { position: { direction: 'ASC', nulls: 'LAST' }, created_at: 'ASC' },
+        });
+
+        const openUuids = new Set(open.map((item) => item.uuid));
+        const named = uuids.filter((uuid) => openUuids.has(uuid));
+        const namedSet = new Set(named);
+        const ordered = [...named, ...open.map((item) => item.uuid).filter((uuid) => !namedSet.has(uuid))];
+
+        await Promise.all(ordered.map((uuid, position) => this.shoppingItemRepository.update(uuid, { position })));
+
+        return { message: 'Shopping list reordered successfully' };
+    }
+
+    /**
+     * Open items first (hand-picked order, then oldest first), checked items after (most recently checked first).
      * Items checked more than CHECKED_ARCHIVE_MS ago are archived: no longer listed or counted.
      */
     public async list(houseUuid: string) {
@@ -43,7 +64,7 @@ export class ShoppingListService {
                 { house: { uuid: houseUuid }, checked: true, checked_at: MoreThan(archiveBefore) },
             ],
             relations: { added_by: true, checked_by: true },
-            order: { checked: 'ASC', created_at: 'ASC' },
+            order: { checked: 'ASC', position: { direction: 'ASC', nulls: 'LAST' }, created_at: 'ASC' },
         });
 
         const open = items.filter((item) => !item.checked);

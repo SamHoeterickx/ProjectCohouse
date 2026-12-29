@@ -77,7 +77,7 @@ export class ActivityService {
             action: full.action,
             entityUuid: full.entity_uuid,
             payload: full.payload,
-        }));
+        }), await this.notificationService.unreadTotals(recipientUuids));
     }
 
     public async list(houseUuid: string, page: number, limit: number) {

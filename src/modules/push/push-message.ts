@@ -5,6 +5,8 @@ export interface IPushMessage {
     body: string;
     /** Path inside the app that opens when the notification is tapped. */
     url: string;
+    /** Unread notifications of the receiver, shown as a number on the app icon. */
+    badge?: number;
 }
 
 function describeChecked(data: Record<string, unknown>): string {

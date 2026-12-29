@@ -62,7 +62,7 @@ export const PROMPT = `
     - Voorbeeld: €22,87 wordt 2287.
     - EENHEIDSPRIJZEN MET 3 DECIMALEN: sommige tickets tonen een eenheidsprijs met drie decimalen (bijv. "0,816" of "0,658"). Dat is een bedrag in EURO met een derde decimaal, GEEN bedrag in cent. Lees "0,816" NOOIT als 816 cent.
       Rond de eenheidsprijs af op 2 decimalen (gewone afronding) en zet die om naar centen: 0,816 wordt 0,82 wordt 82. 0,658 wordt 0,66 wordt 66. 0,849 wordt 0,85 wordt 85.
-    - De kolom "Bedrag" is altijd de waarheid voor 'price' (voor korting en leeggoed). Neem die waarde letterlijk over, bijv. "0,82" wordt 82 en "3,40" wordt 340, ook als amount * price_per_unit er een cent van afwijkt.
+    - De kolom "Bedrag" is altijd de waarheid voor het bedrag VÓÓR korting en leeggoed. Neem die waarde letterlijk over als startpunt voor 'price' (zie regel 3 en 4), bijv. "0,82" wordt 82 en "3,40" wordt 340, ook als amount * price_per_unit er een cent van afwijkt.
 
     2. AANTALLEN ZIJN ALTIJD GEHELE GETALLEN:
     Het veld 'amount' mag geen kommagetal zijn. 
@@ -71,7 +71,9 @@ export const PROMPT = `
     3. KORTINGEN ZIJN GEKOPPELD AAN HET PRODUCT ERBOVEN:
     Kortingen staan op deze tickets vrijwel altijd op de regel DIRECT ONDER het product.
     - Koppel deze korting aan het artikel erboven. Plaats de absolute waarde in 'discount_in_cents'.
-    - Trek deze korting af van de uiteindelijke 'price'.
+    - 'price' is wat de klant werkelijk betaalt: Bedrag MIN korting (PLUS leeggoed, zie regel 4). Zet NOOIT het bedrag vóór korting in 'price'.
+    - Voorbeeld: "3 x 4,79  14,37" met daaronder "korting -9,58" wordt: amount 3, price_per_unit 479, discount_in_cents 958, price 479.
+    - Controle: de som van alle 'price' waarden moet gelijk zijn aan 'total_price', tenzij het ticket een korting op het totaal heeft.
 
     4. LEEGGOED/STATIEGELD:
     Als een artikel leeggoed/statiegeld heeft (aparte kolom of vermelding naast het artikel), tel dat bedrag op bij de 'price' van dat artikel (in CENTEN). Leeggoed hoort bij de kost van dat artikel, wordt niet apart bijgehouden.

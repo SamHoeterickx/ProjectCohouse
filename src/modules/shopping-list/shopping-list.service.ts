@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 
@@ -83,22 +83,52 @@ export class ShoppingListService {
     }
 
     public async create(houseUuid: string, dto: CreateShoppingItemDto, userUuid: string) {
-        const saved = await this.shoppingItemRepository.save(this.shoppingItemRepository.create({
+        if (dto.uuid) {
+            // Looked up across all houses: the id is the primary key, and it comes from the client.
+            const existing = await this.shoppingItemRepository.findOne({
+                where: { uuid: dto.uuid },
+                relations: { house: true, added_by: true, checked_by: true },
+            });
+
+            if (existing) {
+                return this.replayCreate(existing, houseUuid);
+            }
+        }
+
+        // insert, not save: save would overwrite an existing row that has the same id.
+        const item = this.shoppingItemRepository.create({
+            uuid: dto.uuid,
             house: { uuid: houseUuid },
             name: dto.name.trim(),
             quantity: dto.quantity ?? 1,
             notes: dto.notes ?? null,
             added_by: { uuid: userUuid },
-        }));
+        });
+        await this.shoppingItemRepository.insert(item);
 
-        await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_ITEM_ADDED, saved.uuid, {
-            name: saved.name,
-            quantity: saved.quantity,
+        await this.activityService.log(houseUuid, userUuid, E_ACTIVITY_ACTION.SHOPPING_ITEM_ADDED, item.uuid, {
+            name: item.name,
+            quantity: item.quantity,
         });
 
         return {
             message: 'Shopping item created successfully',
-            data: this.map(await this.findOneOrFail(houseUuid, saved.uuid)),
+            data: this.map(await this.findOneOrFail(houseUuid, item.uuid)),
+        };
+    }
+
+    /** Answer to a create whose id is already taken, typically an offline add that is sent a second time. */
+    private replayCreate(existing: ShoppingItem, houseUuid: string): { message: string; data: ReturnType<ShoppingListService['map']> } {
+        // Another house's item is never shown: the caller is only a member of houseUuid.
+        if (existing.house.uuid !== houseUuid) {
+            throw new ConflictException('A shopping item with this uuid already exists');
+        }
+
+        // The current state, even if a housemate changed it since: the first add did succeed.
+        // Nothing is logged, so nobody is notified twice.
+        return {
+            message: 'Shopping item created successfully',
+            data: this.map(existing),
         };
     }
 

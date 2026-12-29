@@ -42,6 +42,19 @@ describe('PushService', () => {
         expect(sendNotification.mock.calls[0][1]).toBe(JSON.stringify(message));
     });
 
+    it('adds the unread total of the receiver as badge', async () => {
+        find.mockResolvedValue([
+            { uuid: 's1', endpoint: 'https://push/1', p256dh: 'k1', auth: 'a1', user: { uuid: 'u1' } },
+            { uuid: 's2', endpoint: 'https://push/2', p256dh: 'k2', auth: 'a2', user: { uuid: 'u2' } },
+        ]);
+        const service = new PushService({ find, delete: remove } as never, config(keys));
+
+        await service.sendToUsers(['u1', 'u2'], message, new Map([['u1', 3]]));
+
+        expect(sendNotification.mock.calls[0][1]).toBe(JSON.stringify({ ...message, badge: 3 }));
+        expect(sendNotification.mock.calls[1][1]).toBe(JSON.stringify(message));
+    });
+
     it('drops a subscription the push service reports as gone, and survives other failures', async () => {
         find.mockResolvedValue([
             { uuid: 'gone', endpoint: 'https://push/1', p256dh: 'k1', auth: 'a1' },

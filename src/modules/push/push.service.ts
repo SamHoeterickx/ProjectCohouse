@@ -70,19 +70,22 @@ export class PushService {
     }
 
     /** Sends one message to every device of the given users. Never throws: a push must not break the action behind it. */
-    public async sendToUsers(userUuids: string[], message: IPushMessage) {
+    public async sendToUsers(userUuids: string[], message: IPushMessage, badges?: Map<string, number>) {
         if (!this.publicKey || userUuids.length === 0) {
             return;
         }
 
         const subscriptions = await this.subscriptionRepository.find({
             where: { user: { uuid: In(userUuids) } },
+            relations: { user: true },
         });
-
-        const body = JSON.stringify(message);
 
         await Promise.allSettled(subscriptions.map(async (subscription) => {
             try {
+                // The badge differs per person, so the body is built per device.
+                const badge = subscription.user && badges?.get(subscription.user.uuid);
+                const body = JSON.stringify(badge === undefined ? message : { ...message, badge });
+
                 await sendNotification(
                     { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
                     body,

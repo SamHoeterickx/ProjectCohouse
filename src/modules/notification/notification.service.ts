@@ -108,6 +108,19 @@ export class NotificationService {
         };
     }
 
+    /** Unread total per user over all their houses: the app has one icon, so one number. */
+    public async unreadTotals(userUuids: string[]): Promise<Map<string, number>> {
+        const totals = await Promise.all(userUuids.map(async (userUuid) => {
+            const count = await this.notificationRepository.count({
+                where: { user: { uuid: userUuid }, read_at: IsNull() },
+            });
+
+            return [userUuid, count] as const;
+        }));
+
+        return new Map(totals);
+    }
+
     public async markRead(userUuid: string, uuid: string) {
         // Scoped to the owner so one user can never touch another user's notification.
         const notification = await this.notificationRepository.findOne({

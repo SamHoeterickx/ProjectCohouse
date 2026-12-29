@@ -14,6 +14,7 @@ import { PROMPT } from '../../shared/const/receipt.const.js';
 import { IReceiptResponse } from './interfaces/receipt-response.interface.js';
 
 // ___UTILS___
+import { applyDiscounts } from './apply-discounts.js';
 import { receiptDateToIso } from '../../shared/utils/date/date.util.js';
 
 const UNKNOWN_STORE = 'Onbekende Winkel';
@@ -124,13 +125,14 @@ export class ReceiptService {
         }
 
         const receipt = result as IReceiptResponse;
-        const items = receipt.items.map((item) => ({
+        const scanned = receipt.items.map((item) => ({
             name: item.name,
             amount: item.amount ?? 1,
             price_per_unit: item.price_per_unit,
             discount_in_cents: item.discount_in_cents ?? 0,
             price: item.price,
         }));
+        const items = applyDiscounts(scanned, receipt.total_price);
         const itemsTotal = items.reduce((sum, item) => sum + item.price, 0);
 
         return {
